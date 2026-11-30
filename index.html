@@ -176,17 +176,32 @@
         }
         .tab-panel { display: none; }
         .tab-panel.active { display: block; }
+        .tab-bar { flex-wrap: wrap; }
+        .viz-layout { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: flex-start; }
+        .viz-controls { flex: 1 1 260px; min-width: 0; }
+        .viz-plot { flex: 2 1 320px; min-width: 0; }
+        #vizSvg { width: 100%; height: auto; display: block; background: #0f172a; border-radius: 8px; }
+        #vizT { accent-color: #38bdf8; flex: 1; min-width: 120px; }
+        .viz-legend { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.5rem; color: #94a3b8; font-size: 0.8rem; }
+        .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 0.4rem; vertical-align: middle; }
+        #vizInfo { margin-top: 1rem; }
+        .viz-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.75rem; font-size: 0.875rem; }
+        .viz-facts dt { color: #94a3b8; white-space: nowrap; }
+        .viz-facts dd { color: #e2e8f0; font-family: 'Fira Code', 'Consolas', monospace; overflow-wrap: anywhere; }
+        .viz-muted { color: #94a3b8; font-size: 0.875rem; }
+        .viz-error { color: #f87171; font-size: 0.875rem; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Matrix Calculator</h1>
         <div class="tab-bar">
-            <button class="tab-btn active" onclick="switchTab('rowred')">Row Reduction</button>
-            <button class="tab-btn" onclick="switchTab('calc')">Calculator</button>
-            <button class="tab-btn" onclick="switchTab('powers')">Powers</button>
-            <button class="tab-btn" onclick="switchTab('svd')">SVD</button>
-            <button class="tab-btn" onclick="switchTab('pca')">PCA</button>
+            <button class="tab-btn active" data-tab="rowred" onclick="switchTab('rowred')">Row Reduction</button>
+            <button class="tab-btn" data-tab="calc" onclick="switchTab('calc')">Calculator</button>
+            <button class="tab-btn" data-tab="powers" onclick="switchTab('powers')">Powers</button>
+            <button class="tab-btn" data-tab="svd" onclick="switchTab('svd')">SVD</button>
+            <button class="tab-btn" data-tab="pca" onclick="switchTab('pca')">PCA</button>
+            <button class="tab-btn" data-tab="viz" onclick="switchTab('viz')">2D Transform</button>
         </div>
 
         <div id="panel-calc" class="tab-panel">
@@ -223,6 +238,7 @@
                 <button onclick="calc('aat')">AA&#7488;</button>
                 <button onclick="calc('cosine_rows')">Cosine similarity (rows)</button>
                 <button onclick="calc('cosine_cols')">Cosine similarity (columns)</button>
+                <button onclick="calc('diag')">Diagonalize A</button>
             </div>
             <div class="inline-group" style="margin-top: 0.75rem; justify-content: space-between;">
                 <div style="display: flex; gap: 0.5rem; align-items: center;">
@@ -315,7 +331,7 @@
         </div><!-- end panel-calc -->
 
         <div id="panel-powers" class="tab-panel">
-        <p class="subtitle">Compute successive powers of a matrix — useful for Markov chains &amp; discrete dynamical systems</p>
+        <p class="subtitle">Compute successive powers of a matrix (useful for Markov chains &amp; discrete dynamical systems)</p>
 
         <div class="section">
             <div class="input-row" id="pwSplitRow">
@@ -401,7 +417,7 @@
         </div><!-- end panel-svd -->
 
         <div id="panel-pca" class="tab-panel">
-        <p class="subtitle">Principal Component Analysis — rows are observations, columns are features</p>
+        <p class="subtitle">Principal Component Analysis (rows are observations, columns are features)</p>
 
         <div class="section">
             <label>Data Matrix</label>
@@ -419,7 +435,7 @@
         </div><!-- end panel-pca -->
 
         <div id="panel-rowred" class="tab-panel active">
-        <p class="subtitle">Step-by-step row reduction</p>
+        <p class="subtitle">Step-by-step row reduction. For an augmented matrix, separate the right-hand side with | (for example: 1 2 | 5)</p>
 
         <div class="section">
             <label>Matrix</label>
@@ -427,8 +443,18 @@
         </div>
 
         <div class="section">
-            <button onclick="stepRowReduce('ref')">Echelon Form (REF)</button>
-            <button onclick="stepRowReduce('rref')">Reduced Echelon Form (RREF)</button>
+            <div class="inline-group" style="margin-bottom: 0.75rem;">
+                <span style="color: #94a3b8; font-size: 0.875rem;">Pivot choice</span>
+                <select id="rowredPivot" class="scalar-input" style="width: auto; text-align: left;">
+                    <option value="first">First nonzero entry (as by hand)</option>
+                    <option value="partial">Largest entry (partial pivoting)</option>
+                </select>
+            </div>
+            <div class="inline-group">
+                <button onclick="stepRowReduce('ref')">Echelon Form (REF)</button>
+                <button onclick="stepRowReduce('rref')">Reduced Echelon Form (RREF)</button>
+                <button onclick="computeSubspaces()">Null, Column &amp; Row Spaces</button>
+            </div>
         </div>
 
         <div class="section">
@@ -436,6 +462,36 @@
             <div id="rowredResult" style="background: #0f172a; border-radius: 8px; padding: 1rem; font-family: 'Fira Code', 'Consolas', monospace; font-size: 1rem; white-space: pre; overflow-x: auto; min-height: 60px; color: #4ade80; max-height: 70vh; overflow-y: auto;">Results appear here...</div>
         </div>
         </div><!-- end panel-rowred -->
+
+        <div id="panel-viz" class="tab-panel">
+        <p class="subtitle">See what a 2×2 matrix does to the plane</p>
+
+        <div class="section">
+            <div class="viz-layout">
+                <div class="viz-controls">
+                    <label for="vizMat">Matrix A (2×2)</label>
+                    <textarea id="vizMat" style="min-height: 80px;" oninput="drawViz()"></textarea>
+                    <label for="vizVec" style="margin-top: 1rem;">Vector x (optional)</label>
+                    <input type="text" id="vizVec" class="scalar-input" style="width: 140px; text-align: left;" oninput="drawViz()">
+                    <label for="vizT" style="margin-top: 1rem;">Animate from I to A</label>
+                    <div class="inline-group">
+                        <input type="range" id="vizT" min="0" max="1" step="0.01" value="1" oninput="drawViz()">
+                        <span id="vizTLabel" style="color: #94a3b8; font-family: 'Fira Code', monospace; font-size: 0.875rem;"></span>
+                        <button onclick="playViz()">Play</button>
+                    </div>
+                    <div id="vizInfo"></div>
+                </div>
+                <div class="viz-plot">
+                    <svg id="vizSvg" viewBox="0 0 400 400" role="img" aria-label="Grid before and after applying the matrix"></svg>
+                    <div class="viz-legend">
+                        <span><span class="sw" style="background:#38bdf8"></span>transformed grid</span>
+                        <span><span class="sw" style="background:#4ade80"></span>image of unit square</span>
+                        <span><span class="sw" style="background:#c084fc"></span>eigenvector lines</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div><!-- end panel-viz -->
 
     </div>
 
@@ -937,7 +993,7 @@ function parseTerm(s) {
     if (sqrtMatch) {
         let coeff = sqrtMatch[1];
         coeff = (coeff === '' || coeff === '+') ? 1 : (coeff === '-' ? -1 : parseFloat(coeff));
-        const inner = parseFloat(sqrtMatch[2] !== undefined ? sqrtMatch[2] : sqrtMatch[3]);
+        const inner = parseEntry(sqrtMatch[2] !== undefined ? sqrtMatch[2] : sqrtMatch[3]);
         if (isNaN(coeff) || isNaN(inner)) return NaN;
         return coeff * Math.sqrt(inner);
     }
@@ -1428,6 +1484,16 @@ function calc(op) {
                 hideSumControls();
                 return;
             }
+            case 'diag': {
+                const parsedA = parseMatrixAug(document.getElementById('matA').value);
+                const Aex = parsedA.augCol === null ? parsedA.exact : null;
+                out.className = '';
+                out.textContent = diagonalizeText(A, Aex);
+                lastResultMatrix = null;
+                document.getElementById('copyBtn').style.display = 'none';
+                hideSumControls();
+                return;
+            }
             case 'cosine_cols': {
                 const B = parseMatrix(document.getElementById('matB').value);
                 if (A.length !== B.length)
@@ -1619,13 +1685,9 @@ function switchTab(tab) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.getElementById('panel-' + tab).classList.add('active');
     document.querySelectorAll('.tab-btn').forEach(b => {
-        if ((tab === 'calc' && b.textContent === 'Calculator') ||
-            (tab === 'powers' && b.textContent === 'Powers') ||
-            (tab === 'svd' && b.textContent === 'SVD') ||
-            (tab === 'pca' && b.textContent === 'PCA') ||
-            (tab === 'rowred' && b.textContent === 'Row Reduction'))
-            b.classList.add('active');
+        if (b.dataset.tab === tab) b.classList.add('active');
     });
+    if (tab === 'viz') drawViz();
 }
 
 // Powers page functions
@@ -2120,7 +2182,176 @@ function computePCA() {
     }
 }
 
-// Row Reduction step-by-step
+// ===== Exact rational arithmetic (BigInt fractions) =====
+function bAbs(a) { return a < 0n ? -a : a; }
+function bgcd(a, b) { a = bAbs(a); b = bAbs(b); while (b) { [a, b] = [b, a % b]; } return a; }
+
+class Frac {
+    constructor(n, d = 1n) {
+        if (d === 0n) throw new Error('Division by zero');
+        if (d < 0n) { n = -n; d = -d; }
+        const g = bgcd(n, d);
+        if (g > 1n) { n /= g; d /= g; }
+        this.n = n; this.d = d;
+    }
+    add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
+    sub(o) { return new Frac(this.n * o.d - o.n * this.d, this.d * o.d); }
+    mul(o) { return new Frac(this.n * o.n, this.d * o.d); }
+    div(o) {
+        if (o.n === 0n) throw new Error('Division by zero');
+        return new Frac(this.n * o.d, this.d * o.n);
+    }
+    neg() { return new Frac(-this.n, this.d); }
+    abs() { return new Frac(bAbs(this.n), this.d); }
+    isZero() { return this.n === 0n; }
+    isOne() { return this.n === 1n && this.d === 1n; }
+    sign() { return this.n > 0n ? 1 : this.n < 0n ? -1 : 0; }
+    toNumber() { return Number(this.n) / Number(this.d); }
+    toString() { return this.d === 1n ? this.n.toString() : `${this.n}/${this.d}`; }
+}
+
+// A "field" bundles the arithmetic so the same algorithms run on exact
+// fractions or on floating-point numbers.
+const FRAC_FIELD = {
+    exact: true,
+    zero: () => new Frac(0n), one: () => new Frac(1n),
+    add: (a, b) => a.add(b), sub: (a, b) => a.sub(b),
+    mul: (a, b) => a.mul(b), div: (a, b) => a.div(b),
+    neg: a => a.neg(), abs: a => a.abs(),
+    isZero: a => a.isZero(), isOne: a => a.isOne(),
+    sign: a => a.sign(), mag: a => Math.abs(a.toNumber()),
+    num: a => a.toNumber(), fmt: a => a.toString(),
+};
+
+function makeFloatField(tol = 1e-10) {
+    const clean = x => (Math.abs(x) < tol ? 0 : x);
+    return {
+        exact: false,
+        zero: () => 0, one: () => 1,
+        add: (a, b) => clean(a + b), sub: (a, b) => clean(a - b),
+        mul: (a, b) => clean(a * b), div: (a, b) => clean(a / b),
+        neg: a => (a === 0 ? 0 : -a), abs: a => Math.abs(a),
+        isZero: a => Math.abs(a) < tol, isOne: a => Math.abs(a - 1) < tol,
+        sign: a => (Math.abs(a) < tol ? 0 : Math.sign(a)), mag: a => Math.abs(a),
+        num: a => a, fmt: fmtEntry,
+    };
+}
+
+// --- Exact parsing: returns a Frac, or null if the entry isn't rational ---
+function decToFrac(s) {
+    const m = s.trim().match(/^([+-]?)(\d*)(?:\.(\d*))?$/);
+    if (!m || (m[2] === '' && !m[3])) return null;
+    const fracPart = m[3] || '';
+    const n = BigInt((m[2] || '0') + fracPart) * (m[1] === '-' ? -1n : 1n);
+    return new Frac(n, 10n ** BigInt(fracPart.length));
+}
+
+function isqrtBig(n) {
+    if (n < 2n) return n;
+    let x = BigInt(Math.floor(Math.sqrt(Number(n))));
+    while (x * x > n) x--;
+    while ((x + 1n) * (x + 1n) <= n) x++;
+    return x;
+}
+
+function fracSqrt(f) {
+    if (f.n < 0n) return null;
+    const a = isqrtBig(f.n), b = isqrtBig(f.d);
+    return (a * a === f.n && b * b === f.d) ? new Frac(a, b) : null;
+}
+
+function fracPow(f, k) {
+    if (k < 0) {
+        if (f.isZero()) return null;
+        f = new Frac(f.d, f.n);
+        k = -k;
+    }
+    let r = new Frac(1n);
+    for (let i = 0; i < k; i++) r = r.mul(f);
+    return r;
+}
+
+function topLevelSlash(s) {
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+        if (s[i] === '(') depth++;
+        else if (s[i] === ')') depth--;
+        else if (s[i] === '/' && depth === 0) return i;
+    }
+    return -1;
+}
+
+function parseTermExact(s) {
+    s = s.trim();
+    const dec = decToFrac(s);
+    if (dec) return dec;
+    const sq = s.match(/^([+-]?\d*\.?\d*)\s*(?:sqrt\(([^)]+)\)|√(\d+\.?\d*))$/i);
+    if (sq) {
+        const c = sq[1];
+        const coeff = (c === '' || c === '+') ? new Frac(1n) : c === '-' ? new Frac(-1n) : decToFrac(c);
+        const inner = parseEntryExact(sq[2] !== undefined ? sq[2] : sq[3]);
+        if (!coeff || !inner) return null;
+        const root = fracSqrt(inner);
+        return root ? coeff.mul(root) : null;
+    }
+    const ex = s.match(/^([+-]?\d+\.?\d*)\^(?:\(([^)]+)\)|(\d+\.?\d*))$/);
+    if (ex) {
+        const base = decToFrac(ex[1]);
+        const expStr = (ex[2] !== undefined ? ex[2] : ex[3]).trim();
+        if (!base || !/^[+-]?\d+$/.test(expStr)) return null;
+        const k = parseInt(expStr, 10);
+        if (Math.abs(k) > 64) return null;
+        return fracPow(base, k);
+    }
+    return null;
+}
+
+function parseEntryExact(s) {
+    s = s.trim();
+    const i = topLevelSlash(s);
+    if (i > 0 && i < s.length - 1) {
+        const a = parseTermExact(s.slice(0, i)), b = parseTermExact(s.slice(i + 1));
+        if (!a || !b || b.isZero()) return null;
+        return a.div(b);
+    }
+    return parseTermExact(s);
+}
+
+// Parse a matrix that may contain "|" separating augmented column(s).
+// Returns { num: float matrix, exact: Frac matrix or null, augCol: index or null }
+function parseMatrixAug(text) {
+    const lines = text.trim().split('\n').filter(l => l.trim());
+    if (lines.length === 0) throw new Error('Matrix is empty');
+    let augCol;
+    const tokens = lines.map((line, i) => {
+        const parts = line.split('|');
+        if (parts.length > 2) throw new Error(`Row ${i + 1} has more than one "|"`);
+        const left = parts[0].trim().split(/[\s,]+/).filter(Boolean);
+        const right = parts.length === 2 ? parts[1].trim().split(/[\s,]+/).filter(Boolean) : null;
+        const ac = right ? left.length : null;
+        if (augCol === undefined) augCol = ac;
+        else if (augCol !== ac) throw new Error('The "|" must be in the same position in every row');
+        return right ? left.concat(right) : left;
+    });
+    const cols = tokens[0].length;
+    if (tokens.some(r => r.length !== cols))
+        throw new Error('All rows must have the same number of columns');
+    if (augCol !== null && (augCol === 0 || augCol === cols))
+        throw new Error('Put entries on both sides of "|"');
+    const num = tokens.map((r, i) => r.map(t => {
+        const v = parseEntry(t);
+        if (isNaN(v)) throw new Error(`Invalid number in row ${i + 1}`);
+        return v;
+    }));
+    let exact = tokens.map(r => r.map(parseEntryExact));
+    if (exact.some(r => r.some(v => v === null))) exact = null;
+    return { num, exact, augCol };
+}
+
+// ===== Formatting helpers =====
+const SUBSCRIPTS = '₀₁₂₃₄₅₆₇₈₉';
+function sub(n) { return String(n).split('').map(d => SUBSCRIPTS[+d]).join(''); }
+
 function fmtEntry(v) {
     if (Math.abs(v) < 1e-10) return '0';
     if (Math.abs(v - Math.round(v)) < 1e-9) return Math.round(v).toString();
@@ -2128,106 +2359,816 @@ function fmtEntry(v) {
     return frac || v.toPrecision(6).replace(/\.?0+$/, '');
 }
 
+function formatFieldMatrix(M, F, augCol = null) {
+    const strs = M.map(row => row.map(F.fmt));
+    const widths = strs[0].map((_, c) => Math.max(...strs.map(r => r[c].length)));
+    return strs.map(row =>
+        '[ ' + row.map((s, c) => (augCol !== null && c === augCol ? '│  ' : '') + s.padStart(widths[c])).join('  ') + ' ]'
+    ).join('\n');
+}
+
+// Lay out column vectors and text side by side.
+// items: [{col: string[]}, {text: string}, ...]
+function sideBySide(items) {
+    const h = Math.max(1, ...items.filter(it => it.col).map(it => it.col.length));
+    const mid = Math.floor((h - 1) / 2);
+    const blocks = items.map(it => {
+        if (it.col) {
+            const n = it.col.length, w = Math.max(...it.col.map(s => s.length));
+            return it.col.map((s, r) => {
+                const l = n === 1 ? '[' : r === 0 ? '⎡' : r === n - 1 ? '⎣' : '⎢';
+                const rr = n === 1 ? ']' : r === 0 ? '⎤' : r === n - 1 ? '⎦' : '⎥';
+                return `${l} ${s.padStart(w)} ${rr}`;
+            });
+        }
+        const lines = Array(h).fill(' '.repeat(it.text.length));
+        lines[mid] = it.text;
+        return lines;
+    });
+    const out = [];
+    for (let r = 0; r < h; r++)
+        out.push(blocks.map(b => b[r] !== undefined ? b[r] : ' '.repeat(b[0].length)).join(''));
+    return out.map(l => l.trimEnd()).join('\n');
+}
+
+// "coef·name" with sensible signs: fmtLinear(F, constant, [{coef, name}])
+function fmtLinear(F, constant, terms) {
+    let s = '';
+    if (!F.isZero(constant)) s = F.fmt(constant);
+    for (const { coef, name } of terms) {
+        if (F.isZero(coef)) continue;
+        const neg = F.sign(coef) < 0;
+        let c = F.fmt(F.abs(coef));
+        c = F.isOne(F.abs(coef)) ? '' : (c.includes('/') ? `(${c})` : c);
+        if (s === '') s = (neg ? '−' : '') + c + name;
+        else s += (neg ? ' − ' : ' + ') + c + name;
+    }
+    return s === '' ? '0' : s;
+}
+
+// Signed scalar times a row name: 2R1, −R1, (1/2)R1, (−3/4)R1
+function fmtScaled(F, coef, rowName) {
+    const neg = F.sign(coef) < 0 ? '−' : '';
+    const a = F.abs(coef);
+    if (F.isOne(a)) return neg + rowName;
+    const s = F.fmt(a);
+    return (/[\/.]/.test(s) ? `(${neg}${s})` : neg + s) + rowName;
+}
+
+function fmtCoefTimes(F, absCoef, rowName) { return fmtScaled(F, absCoef, rowName); }
+
+// ===== Generic row reduction =====
+// Silent RREF. Pivots are only sought in the first `pivotLimit` columns.
+function rrefGeneric(M, F, pivotLimit = M[0].length) {
+    const A = M.map(r => [...r]);
+    const rows = A.length, cols = A[0].length;
+    const pivots = [];
+    let pr = 0;
+    for (let c = 0; c < pivotLimit && pr < rows; c++) {
+        let best = -1;
+        for (let r = pr; r < rows; r++) {
+            if (F.isZero(A[r][c])) continue;
+            if (F.exact) { best = r; break; }
+            if (best < 0 || F.mag(A[r][c]) > F.mag(A[best][c])) best = r;
+        }
+        if (best < 0) continue;
+        [A[pr], A[best]] = [A[best], A[pr]];
+        const p = A[pr][c];
+        A[pr] = A[pr].map(v => F.div(v, p));
+        for (let r = 0; r < rows; r++) {
+            if (r === pr || F.isZero(A[r][c])) continue;
+            const f = A[r][c];
+            A[r] = A[r].map((v, j) => F.sub(v, F.mul(f, A[pr][j])));
+        }
+        pivots.push({ row: pr, col: c });
+        pr++;
+    }
+    return { R: A, pivots };
+}
+
+// Basis of the null space from an RREF with n variable columns.
+function nullBasis(R, pivots, n, F) {
+    const pc = pivots.filter(p => p.col < n);
+    const pivotCols = pc.map(p => p.col);
+    const free = [...Array(n).keys()].filter(j => !pivotCols.includes(j));
+    return free.map(f => {
+        const v = Array.from({ length: n }, () => F.zero());
+        v[f] = F.one();
+        pc.forEach(p => { v[p.col] = F.neg(R[p.row][f]); });
+        return { free: f, v };
+    });
+}
+
+// Step-by-step reduction, recording every elementary row operation.
+function rowReduceSteps(M, F, { mode, strategy, pivotLimit }) {
+    const A = M.map(r => [...r]);
+    const rows = A.length, cols = A[0].length;
+    const steps = [];
+    const snap = label => steps.push({ label, M: A.map(r => [...r]) });
+    const elimLabel = (target, f, src) => {
+        const sign = F.sign(f) > 0 ? '−' : '+';
+        return `R${target + 1} ← R${target + 1} ${sign} ${fmtCoefTimes(F, F.abs(f), `R${src + 1}`)}`;
+    };
+
+    const pivots = [];
+    let pr = 0;
+    for (let c = 0; c < pivotLimit && pr < rows; c++) {
+        let idx = -1;
+        if (strategy === 'partial') {
+            for (let r = pr; r < rows; r++) {
+                if (F.isZero(A[r][c])) continue;
+                if (idx < 0 || F.mag(A[r][c]) > F.mag(A[idx][c])) idx = r;
+            }
+        } else {
+            for (let r = pr; r < rows; r++) {
+                if (!F.isZero(A[r][c])) { idx = r; break; }
+            }
+        }
+        if (idx < 0) continue;
+
+        if (idx !== pr) {
+            [A[pr], A[idx]] = [A[idx], A[pr]];
+            snap(`R${pr + 1} ↔ R${idx + 1}`);
+        }
+
+        const p = A[pr][c];
+        if (!F.isOne(p)) {
+            const recip = F.div(F.one(), p);
+            A[pr] = A[pr].map(v => F.mul(v, recip));
+            snap(`R${pr + 1} ← ${fmtScaled(F, recip, `R${pr + 1}`)}`);
+        }
+
+        for (let r = pr + 1; r < rows; r++) {
+            const f = A[r][c];
+            if (F.isZero(f)) continue;
+            A[r] = A[r].map((v, j) => F.sub(v, F.mul(f, A[pr][j])));
+            snap(elimLabel(r, f, pr));
+        }
+        pivots.push({ row: pr, col: c });
+        pr++;
+    }
+
+    if (mode === 'rref') {
+        for (let k = pivots.length - 1; k >= 0; k--) {
+            const { row: pRow, col: pCol } = pivots[k];
+            for (let r = 0; r < pRow; r++) {
+                const f = A[r][pCol];
+                if (F.isZero(f)) continue;
+                A[r] = A[r].map((v, j) => F.sub(v, F.mul(f, A[pRow][j])));
+                snap(elimLabel(r, f, pRow));
+            }
+        }
+    }
+    return { steps, final: A, pivots };
+}
+
+// Read off the solution of an augmented system [A | b] from its RREF.
+function describeSolution(R, pivots, n, F) {
+    for (let r = 0; r < R.length; r++) {
+        if (R[r].slice(0, n).every(F.isZero) && !F.isZero(R[r][n]))
+            return `No solution: row ${r + 1} says 0 = ${F.fmt(R[r][n])}, so the system is inconsistent.`;
+    }
+    const pc = pivots.filter(p => p.col < n);
+    const basis = nullBasis(R, pc, n, F);
+    const x = j => `x${sub(j + 1)}`;
+
+    if (basis.length === 0) {
+        let text = 'Unique solution:\n';
+        pc.forEach(p => { text += `  ${x(p.col)} = ${F.fmt(R[p.row][n])}\n`; });
+        return text.trimEnd();
+    }
+
+    const freeNames = basis.map(b => x(b.free));
+    let text = `Infinitely many solutions (free variable${basis.length > 1 ? 's' : ''}: ${freeNames.join(', ')}):\n`;
+    for (let j = 0; j < n; j++) {
+        const p = pc.find(q => q.col === j);
+        if (p) {
+            const terms = basis.map(b => ({ coef: F.neg(R[p.row][b.free]), name: x(b.free) }));
+            text += `  ${x(j)} = ${fmtLinear(F, R[p.row][n], terms)}\n`;
+        } else {
+            text += `  ${x(j)} is free\n`;
+        }
+    }
+
+    // Parametric vector form
+    const particular = Array.from({ length: n }, () => F.zero());
+    pc.forEach(p => { particular[p.col] = R[p.row][n]; });
+    const items = [{ text: '  x = ' }];
+    const hasParticular = particular.some(v => !F.isZero(v));
+    if (hasParticular) items.push({ col: particular.map(F.fmt) });
+    basis.forEach((b, i) => {
+        const lead = (i === 0 && !hasParticular) ? '' : ' + ';
+        items.push({ text: `${lead}${x(b.free)}` });
+        items.push({ col: b.v.map(F.fmt) });
+    });
+    text += '\nParametric vector form:\n' + sideBySide(items);
+    return text;
+}
+
+function readRowReduceInput() {
+    const parsed = parseMatrixAug(document.getElementById('rowredMat').value);
+    const F = parsed.exact ? FRAC_FIELD : makeFloatField(1e-10);
+    const M = parsed.exact || parsed.num;
+    const note = parsed.exact
+        ? 'Exact arithmetic (fractions)'
+        : 'Decimal arithmetic (some entries are irrational)';
+    return { ...parsed, F, M, note };
+}
+
 function stepRowReduce(mode) {
     const out = document.getElementById('rowredResult');
     try {
-        const orig = parseMatrix(document.getElementById('rowredMat').value);
-        const rows = orig.length, cols = orig[0].length;
-        const m = orig.map(r => [...r]);
-        const steps = [];
+        const { F, M, augCol, note } = readRowReduceInput();
+        const strategy = document.getElementById('rowredPivot').value;
+        const cols = M[0].length;
+        const rhsCount = augCol === null ? 0 : cols - augCol;
+        // With one right-hand column, reduce the whole augmented matrix; with
+        // several (e.g. [A | I]), only pivot in the left block.
+        const pivotLimit = rhsCount > 1 ? augCol : cols;
 
-        steps.push({ label: 'Initial matrix:', matrix: m.map(r => [...r]) });
+        const { steps, final } = rowReduceSteps(M, F, { mode, strategy, pivotLimit });
 
-        let pivotRow = 0;
-        const pivotCols = [];
+        let text = note + '\n\nInitial matrix:\n' + formatFieldMatrix(M, F, augCol) + '\n\n';
+        if (steps.length === 0) text += '(No row operations needed.)\n\n';
+        steps.forEach((s, i) => {
+            text += `Step ${i + 1}:  ${s.label}\n` + formatFieldMatrix(s.M, F, augCol) + '\n\n';
+        });
+        text += (mode === 'ref' ? 'Echelon form (REF):\n' : 'Reduced echelon form (RREF):\n');
+        text += formatFieldMatrix(final, F, augCol) + '\n';
 
-        // Forward elimination (echelon form)
-        for (let col = 0; col < cols && pivotRow < rows; col++) {
-            // Find pivot: largest absolute value in column for numerical stability
-            let maxVal = Math.abs(m[pivotRow][col]), maxIdx = pivotRow;
-            for (let r = pivotRow + 1; r < rows; r++) {
-                if (Math.abs(m[r][col]) > maxVal) {
-                    maxVal = Math.abs(m[r][col]);
-                    maxIdx = r;
-                }
-            }
-            if (maxVal < 1e-10) continue;
-
-            // Swap rows if needed
-            if (maxIdx !== pivotRow) {
-                [m[pivotRow], m[maxIdx]] = [m[maxIdx], m[pivotRow]];
-                steps.push({
-                    label: `R${pivotRow + 1} ↔ R${maxIdx + 1}`,
-                    matrix: m.map(r => [...r])
-                });
-            }
-
-            // Scale pivot row to make pivot = 1
-            const pivot = m[pivotRow][col];
-            if (Math.abs(pivot - 1) > 1e-10) {
-                for (let j = 0; j < cols; j++) m[pivotRow][j] /= pivot;
-                steps.push({
-                    label: `R${pivotRow + 1} ← R${pivotRow + 1} × (1/${fmtEntry(pivot)})`,
-                    matrix: m.map(r => [...r])
-                });
-            }
-
-            // Eliminate below pivot
-            for (let r = pivotRow + 1; r < rows; r++) {
-                const factor = m[r][col];
-                if (Math.abs(factor) < 1e-10) continue;
-                for (let j = 0; j < cols; j++) m[r][j] -= factor * m[pivotRow][j];
-                const sign = factor > 0 ? '−' : '+';
-                const absFactor = Math.abs(factor);
-                const factorStr = Math.abs(absFactor - 1) < 1e-10 ? '' : fmtEntry(absFactor) + ' × ';
-                steps.push({
-                    label: `R${r + 1} ← R${r + 1} ${sign} ${factorStr}R${pivotRow + 1}`,
-                    matrix: m.map(r => [...r])
-                });
-            }
-
-            pivotCols.push({ row: pivotRow, col });
-            pivotRow++;
-        }
-
-        if (mode === 'ref') {
-            steps.push({ label: 'Echelon form (REF):', matrix: m.map(r => [...r]), final: true });
-        }
-
-        // Back substitution (reduced echelon form)
-        if (mode === 'rref') {
-            for (let p = pivotCols.length - 1; p >= 0; p--) {
-                const { row: pRow, col: pCol } = pivotCols[p];
-                for (let r = 0; r < pRow; r++) {
-                    const factor = m[r][pCol];
-                    if (Math.abs(factor) < 1e-10) continue;
-                    for (let j = 0; j < cols; j++) m[r][j] -= factor * m[pRow][j];
-                    const sign = factor > 0 ? '−' : '+';
-                    const absFactor = Math.abs(factor);
-                    const factorStr = Math.abs(absFactor - 1) < 1e-10 ? '' : fmtEntry(absFactor) + ' × ';
-                    steps.push({
-                        label: `R${r + 1} ← R${r + 1} ${sign} ${factorStr}R${pRow + 1}`,
-                        matrix: m.map(r => [...r])
-                    });
-                }
-            }
-            steps.push({ label: 'Reduced echelon form (RREF):', matrix: m.map(r => [...r]), final: true });
-        }
-
-        // Render
-        let text = '';
-        for (const step of steps) {
-            if (step.final) text += '\n';
-            text += step.label + '\n';
-            text += formatMatrix(step.matrix) + '\n\n';
+        if (rhsCount === 1) {
+            const { R, pivots } = rrefGeneric(final, F, cols);
+            text += '\n' + describeSolution(R, pivots, augCol, F) + '\n';
+        } else if (rhsCount > 1 && mode === 'rref' && augCol === M.length && rhsCount === M.length) {
+            const leftIsI = final.every((row, r) => row.slice(0, augCol).every((v, c) =>
+                r === c ? F.isOne(v) : F.isZero(v)));
+            text += leftIsI
+                ? '\nThe left block reduced to I, so the right block is the inverse of the original left block.\n'
+                : '\nThe left block did not reduce to I, so the original left block is not invertible.\n';
         }
 
         out.className = '';
         out.textContent = text.trimEnd();
-    } catch(e) {
+    } catch (e) {
         out.className = 'error';
         out.textContent = `Error: ${e.message}`;
     }
+}
+
+function computeSubspaces() {
+    const out = document.getElementById('rowredResult');
+    try {
+        const { F, M: full, augCol, note } = readRowReduceInput();
+        const M = augCol === null ? full : full.map(r => r.slice(0, augCol));
+        const m = M.length, n = M[0].length;
+        const { R, pivots } = rrefGeneric(M, F);
+        const rnk = pivots.length;
+
+        let text = note + '\n';
+        if (augCol !== null) text += 'Using the coefficient matrix only (left of "|").\n';
+        text += '\nRREF:\n' + formatFieldMatrix(R, F) + '\n\n';
+        text += `Pivot columns: ${rnk ? pivots.map(p => p.col + 1).join(', ') : 'none'}\n`;
+        text += `rank = ${rnk},  nullity = ${n - rnk}   (rank + nullity = ${n} = number of columns)\n`;
+
+        // Column space
+        text += `\nColumn space, Col A  (dimension ${rnk}, a subspace of ℝ${sup(m)}):\n`;
+        if (rnk === 0) {
+            text += '  Col A = {0}\n';
+        } else {
+            text += `  Basis: the pivot columns of the original matrix (columns ${pivots.map(p => p.col + 1).join(', ')})\n`;
+            const items = [{ text: '  ' }];
+            pivots.forEach((p, i) => {
+                if (i > 0) items.push({ text: ',  ' });
+                items.push({ col: M.map(row => F.fmt(row[p.col])) });
+            });
+            text += sideBySide(items) + '\n';
+        }
+
+        // Row space
+        text += `\nRow space, Row A  (dimension ${rnk}, a subspace of ℝ${sup(n)}):\n`;
+        if (rnk === 0) {
+            text += '  Row A = {0}\n';
+        } else {
+            text += '  Basis: the nonzero rows of the RREF\n';
+            const rowStrs = pivots.map(p => R[p.row].map(F.fmt));
+            const widths = rowStrs[0].map((_, c) => Math.max(...rowStrs.map(r => r[c].length)));
+            rowStrs.forEach(r => {
+                text += '  [ ' + r.map((s, c) => s.padStart(widths[c])).join('  ') + ' ]\n';
+            });
+        }
+
+        // Null space
+        const basis = nullBasis(R, pivots, n, F);
+        text += `\nNull space, Nul A  (dimension ${basis.length}, a subspace of ℝ${sup(n)}):\n`;
+        if (basis.length === 0) {
+            text += '  Nul A = {0}: there are no free variables, so the columns of A are linearly independent.\n';
+        } else {
+            text += `  Basis: one vector per free variable (${basis.map(b => `x${sub(b.free + 1)}`).join(', ')})\n`;
+            const items = [{ text: '  ' }];
+            basis.forEach((b, i) => {
+                if (i > 0) items.push({ text: ',  ' });
+                items.push({ col: b.v.map(F.fmt) });
+            });
+            text += sideBySide(items) + '\n';
+            const gen = [{ text: '  General solution of Ax = 0:  x = ' }];
+            basis.forEach((b, i) => {
+                gen.push({ text: `${i > 0 ? ' + ' : ''}x${sub(b.free + 1)}` });
+                gen.push({ col: b.v.map(F.fmt) });
+            });
+            text += '\n' + sideBySide(gen) + '\n';
+        }
+
+        out.className = '';
+        out.textContent = text.trimEnd();
+    } catch (e) {
+        out.className = 'error';
+        out.textContent = `Error: ${e.message}`;
+    }
+}
+
+const SUPERSCRIPTS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function sup(n) { return String(n).split('').map(d => SUPERSCRIPTS[+d]).join(''); }
+
+// ===== Diagonalization =====
+// Best rational approximation with a small denominator, or null.
+function ratApprox(x, maxDen = 100, tol = 1e-5) {
+    for (let d = 1; d <= maxDen; d++) {
+        const n = Math.round(x * d);
+        if (Math.abs(x - n / d) < tol * Math.max(1, Math.abs(x))) return new Frac(BigInt(n), BigInt(d));
+    }
+    return null;
+}
+
+function fracVecToInts(v) {
+    let L = 1n;
+    v.forEach(x => { L = L / bgcd(L, x.d) * x.d; });
+    let ints = v.map(x => x.n * (L / x.d));
+    const g = ints.reduce((a, b) => bgcd(a, b), 0n);
+    if (g > 1n) ints = ints.map(x => x / g);
+    const first = ints.find(x => x !== 0n);
+    if (first !== undefined && first < 0n) ints = ints.map(x => -x);
+    return ints.map(x => new Frac(x));
+}
+
+function diagonalizeText(A, Aex) {
+    const n = A.length;
+    if (n !== A[0].length) throw new Error('Diagonalization requires a square matrix');
+    const { eigenvalues } = eigen(A);
+    const complexVals = eigenvalues.filter(v => isComplex(v) && Math.abs(v.im) > 1e-8);
+    if (complexVals.length) {
+        return 'A is not diagonalizable over ℝ: it has complex eigenvalues\n  ' +
+            complexVals.map(fmtComplex).join(',  ') +
+            '\n(It may still be diagonalizable over ℂ.)';
+    }
+    const scale = Math.max(1, ...A.flat().map(Math.abs));
+    const vals = eigenvalues.map(v => (isComplex(v) ? v.re : v)).sort((a, b) => b - a);
+
+    // Group repeated eigenvalues. For an exact matrix, snap each one to a
+    // rational and confirm it exactly (A − λI must be singular).
+    const exactSingular = lam => {
+        const B = Aex.map((row, r) => row.map((v, c) => (r === c ? v.sub(lam) : v)));
+        return rrefGeneric(B, FRAC_FIELD).pivots.length < n;
+    };
+    const groups = [];
+    for (const v of vals) {
+        let lamEx = null;
+        if (Aex) {
+            const cand = ratApprox(v);
+            if (cand && exactSingular(cand)) lamEx = cand;
+        }
+        const g = groups.find(g =>
+            (lamEx && g.lamEx) ? (g.lamEx.n === lamEx.n && g.lamEx.d === lamEx.d)
+                               : (!lamEx && !g.lamEx && Math.abs(g.sum / g.alg - v) < 1e-5 * scale));
+        if (g) { g.alg++; g.sum += v; }
+        else groups.push({ lamEx, sum: v, alg: 1 });
+    }
+
+    // Eigenspace for each distinct eigenvalue
+    let allExact = true;
+    for (const g of groups) {
+        g.lam = g.lamEx ? g.lamEx.toNumber() : g.sum / g.alg;
+        if (g.lamEx) {
+            const B = Aex.map((row, r) => row.map((v, c) => (r === c ? v.sub(g.lamEx) : v)));
+            const { R, pivots } = rrefGeneric(B, FRAC_FIELD);
+            g.vecs = nullBasis(R, pivots, n, FRAC_FIELD).map(b => fracVecToInts(b.v));
+            g.label = g.lamEx.toString();
+        } else {
+            allExact = false;
+            const F = makeFloatField(1e-7 * scale);
+            const B = A.map((row, r) => row.map((v, c) => (r === c ? v - g.lam : v)));
+            const { R, pivots } = rrefGeneric(B, F);
+            g.vecs = nullBasis(R, pivots, n, F).map(b => tryIntegerVec(b.v) || b.v);
+            g.label = fmtEntry(g.lam);
+        }
+        g.geo = g.vecs.length;
+    }
+
+    let text = 'Eigenvalues:\n';
+    groups.forEach(g => {
+        text += `  λ = ${g.label}   algebraic multiplicity ${g.alg},  geometric multiplicity ${g.geo}\n`;
+    });
+
+    const totalGeo = groups.reduce((s, g) => s + g.geo, 0);
+    if (totalGeo < n) {
+        text += `\nA is NOT diagonalizable: it has only ${totalGeo} linearly independent eigenvector${totalGeo === 1 ? '' : 's'}, but needs ${n}.\n`;
+        groups.filter(g => g.geo < g.alg).forEach(g => {
+            text += `  λ = ${g.label} repeats ${g.alg} times but has only ${g.geo} independent eigenvector${g.geo === 1 ? '' : 's'}.\n`;
+        });
+        return text.trimEnd();
+    }
+
+    // Build P (eigenvectors as columns) and D
+    const F = allExact ? FRAC_FIELD : makeFloatField(1e-10);
+    const toF = x => (allExact ? x : (x instanceof Frac ? x.toNumber() : x));
+    const cols = [], diag = [];
+    groups.forEach(g => g.vecs.forEach(v => {
+        cols.push(v.map(toF));
+        diag.push(allExact ? g.lamEx : g.lam);
+    }));
+    const P = Array.from({ length: n }, (_, r) => cols.map(c => c[r]));
+    const D = Array.from({ length: n }, (_, r) =>
+        Array.from({ length: n }, (_, c) => (r === c ? diag[r] : F.zero())));
+
+    let Pinv;
+    if (allExact) {
+        const aug = P.map((row, r) => row.concat(Array.from({ length: n }, (_, c) =>
+            new Frac(r === c ? 1n : 0n))));
+        Pinv = rrefGeneric(aug, FRAC_FIELD, n).R.map(row => row.slice(n));
+    } else {
+        Pinv = inverse(P);
+    }
+
+    // Numerical check that P D P⁻¹ = A
+    const num = M => M.map(row => row.map(F.num));
+    const PDPinv = matMul(matMul(num(P), num(D)), num(Pinv));
+    const err = Math.max(...PDPinv.flat().map((v, i) => Math.abs(v - A.flat()[i])));
+
+    text += '\nA is diagonalizable:  A = PDP⁻¹\n';
+    text += '\nP  (columns are eigenvectors) =\n' + formatFieldMatrix(P, F) + '\n';
+    text += '\nD  (matching eigenvalues on the diagonal) =\n' + formatFieldMatrix(D, F) + '\n';
+    text += '\nP⁻¹ =\n' + formatFieldMatrix(Pinv, F) + '\n';
+    text += err < 1e-6 * scale ? '\nCheck: PDP⁻¹ = A ✓' : `\nCheck: PDP⁻¹ differs from A by up to ${err.toExponential(2)} (rounding)`;
+    return text;
+}
+
+// ===== 2D transformation visualizer =====
+let vizAnimFrame = null;
+
+function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+}
+
+function parseVizVector(text) {
+    const toks = text.trim().replace(/^[\[(]|[\])]$/g, '').split(/[\s,]+/).filter(Boolean);
+    if (toks.length === 0) return null;
+    if (toks.length !== 2) throw new Error('Vector x needs exactly 2 entries');
+    const v = toks.map(parseEntry);
+    if (v.some(isNaN)) throw new Error('Invalid entry in vector x');
+    return v;
+}
+
+// Real eigen-directions of a 2×2 matrix
+function eigen2x2(A) {
+    const [[a, b], [c, d]] = A;
+    const tr = a + d, det = a * d - b * c, disc = tr * tr - 4 * det;
+    if (disc < -1e-12) {
+        const re = tr / 2, im = Math.sqrt(-disc) / 2;
+        return { complex: true, re, im };
+    }
+    const s = Math.sqrt(Math.max(0, disc));
+    const lams = Math.abs(s) < 1e-12 ? [tr / 2] : [(tr + s) / 2, (tr - s) / 2];
+    const tol = 1e-12 * Math.max(1, Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d));
+    if (lams.length === 1 && Math.abs(b) < tol && Math.abs(c) < tol) {
+        return { complex: false, scalar: true, pairs: [{ lam: lams[0] }] };
+    }
+    const pairs = lams.map(lam => {
+        let v;
+        if (Math.abs(b) > tol) v = [b, lam - a];
+        else if (Math.abs(c) > tol) v = [lam - d, c];
+        else v = Math.abs(a - lam) < Math.abs(d - lam) ? [1, 0] : [0, 1];
+        const len = Math.hypot(v[0], v[1]);
+        return { lam, v: [v[0] / len, v[1] / len] };
+    });
+    return { complex: false, pairs };
+}
+
+function drawViz() {
+    const svg = document.getElementById('vizSvg');
+    const info = document.getElementById('vizInfo');
+    const t = parseFloat(document.getElementById('vizT').value);
+    document.getElementById('vizTLabel').textContent = `t = ${t.toFixed(2)}`;
+
+    let A = [[1, 0], [0, 1]], x = null, err = null;
+    const raw = document.getElementById('vizMat').value.trim();
+    try {
+        if (raw) {
+            A = parseMatrix(raw);
+            if (A.length !== 2 || A[0].length !== 2) throw new Error('Enter a 2×2 matrix');
+        }
+        x = parseVizVector(document.getElementById('vizVec').value);
+    } catch (e) {
+        err = e.message;
+        A = [[1, 0], [0, 1]];
+        x = null;
+    }
+
+    const M = A.map((row, r) => row.map((v, c) => (1 - t) * (r === c ? 1 : 0) + t * v));
+    const apply = (m, p) => [m[0][0] * p[0] + m[0][1] * p[1], m[1][0] * p[0] + m[1][1] * p[1]];
+
+    // View range, fixed by A (not t) so the animation doesn't rescale
+    const pts = [[1, 0], [0, 1], [1, 1], apply(A, [1, 0]), apply(A, [0, 1]), apply(A, [1, 1])];
+    if (x) pts.push(x, apply(A, x));
+    const maxAbs = Math.max(...pts.flat().map(Math.abs));
+    const R = Math.min(50, Math.max(3, Math.ceil(maxAbs * 1.25)));
+    const step = R <= 10 ? 1 : Math.ceil(R / 10);
+    const S = 190 / R;
+    const X = p => 200 + p[0] * S, Y = p => 200 - p[1] * S;
+    const f = v => v.toFixed(2);
+    const line = (p, q, color, w, extra = '') =>
+        `<line x1="${f(X(p))}" y1="${f(Y(p))}" x2="${f(X(q))}" y2="${f(Y(q))}" stroke="${color}" stroke-width="${w}" ${extra}/>`;
+    const arrow = (p, q, color, w = 2.5) => line(p, q, color, w, `marker-end="url(#arr-${color.slice(1)})"`);
+    const label = (p, text, color, dx = 6, dy = -6) =>
+        `<text x="${f(X(p) + dx)}" y="${f(Y(p) + dy)}" fill="${color}" font-size="13" font-family="Fira Code, Consolas, monospace">${escapeHtml(text)}</text>`;
+
+    const colors = ['#f87171', '#fbbf24', '#f472b6', '#e2e8f0', '#94a3b8'];
+    let g = '<defs>' + colors.map(c =>
+        `<marker id="arr-${c.slice(1)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`
+    ).join('') + '</defs>';
+
+    // Original grid and axes
+    for (let k = -R; k <= R; k += step) {
+        if (k === 0) continue;
+        g += line([k, -R], [k, R], '#1e293b', 1);
+        g += line([-R, k], [R, k], '#1e293b', 1);
+    }
+    g += line([-R, 0], [R, 0], '#475569', 1);
+    g += line([0, -R], [0, R], '#475569', 1);
+
+    // Transformed grid: enough lines to cover the view even when M shrinks things
+    const [[a, b], [c, d]] = M;
+    const p1 = a * a + c * c, p2 = b * b + d * d, q = a * b + c * d;
+    const smin = Math.sqrt(Math.max(0, ((p1 + p2) - Math.sqrt((p1 - p2) ** 2 + 4 * q * q)) / 2));
+    const K = Math.min(60, Math.ceil((R * 1.5) / Math.max(smin, 0.025) / step)) * step;
+    for (let k = -K; k <= K; k += step) {
+        const op = k === 0 ? 0.85 : 0.3;
+        g += line(apply(M, [k, -K]), apply(M, [k, K]), '#38bdf8', 1, `stroke-opacity="${op}"`);
+        g += line(apply(M, [-K, k]), apply(M, [K, k]), '#38bdf8', 1, `stroke-opacity="${op}"`);
+    }
+
+    // Unit square and its image
+    const sq = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    g += `<polygon points="${sq.map(p => `${f(X(p))},${f(Y(p))}`).join(' ')}" fill="none" stroke="#64748b" stroke-dasharray="4 4"/>`;
+    g += `<polygon points="${sq.map(p => apply(M, p)).map(p => `${f(X(p))},${f(Y(p))}`).join(' ')}" fill="#4ade80" fill-opacity="0.18" stroke="#4ade80" stroke-width="1.5"/>`;
+
+    // Eigenvector lines (M shares A's eigenvectors, with eigenvalue 1 − t + tλ)
+    const eig = eigen2x2(A);
+    if (!eig.complex && !eig.scalar) {
+        eig.pairs.forEach(({ lam, v }) => {
+            const far = 3 * R;
+            g += line([-far * v[0], -far * v[1]], [far * v[0], far * v[1]], '#c084fc', 1.5, 'stroke-dasharray="6 5"');
+            const lt = 1 - t + t * lam;
+            const lp = [v[0] * R * 0.8, v[1] * R * 0.8];
+            g += label(lp, `λ=${fmtEntry(lt)}`, '#c084fc');
+        });
+    }
+
+    // Basis vectors and their images
+    g += arrow([0, 0], [1, 0], '#94a3b8', 1.5);
+    g += arrow([0, 0], [0, 1], '#94a3b8', 1.5);
+    const Me1 = apply(M, [1, 0]), Me2 = apply(M, [0, 1]);
+    g += arrow([0, 0], Me1, '#f87171');
+    g += arrow([0, 0], Me2, '#fbbf24');
+    g += label(Me1, 'Ae₁', '#f87171');
+    g += label(Me2, 'Ae₂', '#fbbf24');
+
+    if (x) {
+        const Mx = apply(M, x);
+        g += arrow([0, 0], x, '#e2e8f0', 1.5);
+        g += label(x, 'x', '#e2e8f0');
+        g += arrow([0, 0], Mx, '#f472b6');
+        g += label(Mx, 'Ax', '#f472b6');
+    }
+    svg.innerHTML = g;
+
+    // Info panel (always about A itself)
+    if (err) {
+        info.innerHTML = `<p class="viz-error">${escapeHtml(err)}</p>`;
+        return;
+    }
+    if (!raw) {
+        info.innerHTML = '<p class="viz-muted">Enter a 2×2 matrix to see how it moves the grid.</p>';
+        return;
+    }
+    const det = A[0][0] * A[1][1] - A[0][1] * A[1][0];
+    const fv = v => `(${fmtEntry(v[0])}, ${fmtEntry(v[1])})`;
+    let html = '<dl class="viz-facts">';
+    html += `<dt>det A</dt><dd>${escapeHtml(fmtEntry(det))}</dd>`;
+    let areaText;
+    if (Math.abs(det) < 1e-10) areaText = 'det = 0: the plane collapses onto a line (or a point), so A is not invertible';
+    else areaText = `areas are multiplied by ${fmtEntry(Math.abs(det))}; orientation is ${det > 0 ? 'preserved' : 'reversed (flipped)'}`;
+    html += `<dt>Area</dt><dd>${escapeHtml(areaText)}</dd>`;
+    html += `<dt><span class="sw" style="background:#f87171"></span>Ae₁</dt><dd>${escapeHtml(fv(apply(A, [1, 0])))} = column 1</dd>`;
+    html += `<dt><span class="sw" style="background:#fbbf24"></span>Ae₂</dt><dd>${escapeHtml(fv(apply(A, [0, 1])))} = column 2</dd>`;
+    if (x) html += `<dt><span class="sw" style="background:#f472b6"></span>Ax</dt><dd>${escapeHtml(fv(apply(A, x)))}</dd>`;
+    let eigText;
+    if (eig.complex) eigText = `complex: ${fmtComplex({ re: eig.re, im: eig.im })} and ${fmtComplex({ re: eig.re, im: -eig.im })}. No real eigenvectors, so no line stays fixed (rotation-like)`;
+    else if (eig.scalar) eigText = `λ = ${fmtEntry(eig.pairs[0].lam)}: every vector is an eigenvector (A is a multiple of I)`;
+    else eigText = eig.pairs.map(p => `λ = ${fmtEntry(p.lam)} along ${fv(tryIntegerVec(p.v) || p.v)}`).join('; ') +
+        (eig.pairs.length === 1 ? ' (only one eigenvector direction)' : '');
+    html += `<dt><span class="sw" style="background:#c084fc"></span>Eigen</dt><dd>${escapeHtml(eigText)}</dd>`;
+    html += '</dl>';
+    info.innerHTML = html;
+}
+
+function playViz() {
+    if (vizAnimFrame) cancelAnimationFrame(vizAnimFrame);
+    const slider = document.getElementById('vizT');
+    const start = performance.now(), dur = 1800;
+    const tick = now => {
+        const u = Math.min(1, (now - start) / dur);
+        slider.value = (u * u * (3 - 2 * u)).toFixed(3);
+        drawViz();
+        vizAnimFrame = u < 1 ? requestAnimationFrame(tick) : null;
+    };
+    vizAnimFrame = requestAnimationFrame(tick);
+}
+
+// ===== Copy as LaTeX =====
+const TEX_SYMBOLS = {
+    '←': '\\leftarrow', '↔': '\\leftrightarrow', '→': '\\to', '−': '-', '×': '\\times',
+    'λ': '\\lambda', 'σ': '\\sigma', '≈': '\\approx', '‖': '\\|', 'ℝ': '\\mathbb{R}',
+    'ℂ': '\\mathbb{C}', '·': '\\cdot', '✓': '\\checkmark', '│': '\\mid', '|': '|',
+    'Σ': '\\Sigma', '∞': '\\infty', '≠': '\\neq', '≤': '\\le', '≥': '\\ge',
+};
+const TEX_SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6',
+    '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', 'ᵀ': 'T' };
+const TEX_SUB = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6',
+    '₇': '7', '₈': '8', '₉': '9', 'ᵢ': 'i' };
+const TEX_TOKEN = /√\(([^)]*)\)|√([\d.]+)|\^\(([^)]*)\)|\^(-?[\d.]+)|[₀-₉ᵢ]+|[⁰¹²³⁴-⁹⁻ᵀ]+|[←↔→−×λσ≈‖ℝℂ·✓│|Σ∞≠≤≥]/g;
+
+function tokenToMath(tok) {
+    let m;
+    if ((m = tok.match(/^√\(([^)]*)\)$/)) || (m = tok.match(/^√([\d.]+)$/))) return `\\sqrt{${m[1]}}`;
+    if ((m = tok.match(/^\^\(([^)]*)\)$/)) || (m = tok.match(/^\^(-?[\d.]+)$/))) return `^{${m[1]}}`;
+    if (TEX_SUB[tok[0]]) return `_{${[...tok].map(c => TEX_SUB[c]).join('')}}`;
+    if (TEX_SUP[tok[0]]) return `^{${[...tok].map(c => TEX_SUP[c]).join('')}}`;
+    return TEX_SYMBOLS[tok] || tok;
+}
+
+function texEscape(s) {
+    const map = { '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}', '$': '\\$', '&': '\\&',
+        '#': '\\#', '%': '\\%', '_': '\\_', '^': '\\^{}', '~': '\\~{}' };
+    return s.replace(/[\\{}$&#%_^~]/g, c => map[c]);
+}
+
+// Plain text line → LaTeX text with inline math for symbols
+function textLineToTex(line) {
+    let out = '', math = '', last = 0;
+    const flush = () => { if (math) { out += `$${math.trim()}$`; math = ''; } };
+    for (const m of line.matchAll(TEX_TOKEN)) {
+        const plain = line.slice(last, m.index);
+        if (plain) { flush(); out += texEscape(plain); }
+        math += tokenToMath(m[0]) + ' ';
+        last = m.index + m[0].length;
+    }
+    const rest = line.slice(last);
+    if (rest) { flush(); out += texEscape(rest); }
+    flush();
+    return out;
+}
+
+function mathify(s) {
+    return s.replace(TEX_TOKEN, t => ' ' + tokenToMath(t) + ' ')
+        .replace(/%/g, '\\%').replace(/\s+/g, ' ').trim();
+}
+
+function entryTex(s) {
+    s = s.trim();
+    const m = s.match(/^([+-]?)(\d+)\/(\d+)$/);
+    if (m) return `${m[1] === '-' ? '-' : ''}\\frac{${m[2]}}{${m[3]}}`;
+    return mathify(s);
+}
+
+function textPartToMath(s, first) {
+    if (!s.trim()) return first ? '' : ' \\quad ';
+    return /[A-Za-z]{3,}/.test(s) ? `\\text{${textLineToTex(s.trim())}} ` : ' ' + mathify(s) + ' ';
+}
+
+function matrixBlockToTex(lines) {
+    const rows = lines.map(l => l.trim().replace(/^\[/, '').replace(/\]$/, '').trim().split(/\s+/));
+    const barIdx = rows[0].indexOf('│');
+    const clean = rows.map(r => r.filter(t => t !== '│'));
+    const body = clean.map(r => r.map(entryTex).join(' & ')).join(' \\\\\n');
+    if (barIdx >= 0) {
+        const spec = 'c'.repeat(barIdx) + '|' + 'c'.repeat(clean[0].length - barIdx);
+        return `\\left[\\begin{array}{${spec}}\n${body}\n\\end{array}\\right]`;
+    }
+    return `\\begin{bmatrix}\n${body}\n\\end{bmatrix}`;
+}
+
+function vectorBlockToTex(lines) {
+    const re = /[⎡⎢⎣[]([^⎤⎥⎦\]]*)[⎤⎥⎦\]]/g;
+    const per = lines.map(l => [...l.matchAll(re)]);
+    const k = per[0].length;
+    if (!k || per.some(p => p.length !== k)) return null;
+    const mid = Math.floor((lines.length - 1) / 2);
+    const midLine = lines[mid], midM = per[mid];
+    let tex = '', last = 0;
+    for (let j = 0; j < k; j++) {
+        tex += textPartToMath(midLine.slice(last, midM[j].index), j === 0);
+        tex += `\\begin{bmatrix} ${per.map(p => entryTex(p[j][1])).join(' \\\\ ')} \\end{bmatrix}`;
+        last = midM[j].index + midM[j][0].length;
+    }
+    const tail = midLine.slice(last);
+    if (tail.trim()) tex += textPartToMath(tail, false);
+    return `\\[\n${tex.trim()}\n\\]`;
+}
+
+function textToLatex(text) {
+    const lines = text.split('\n');
+    const isRow = l => /^\s*\[.*\]\s*$/.test(l) && !/[⎡⎢⎣]/.test(l);
+    const out = [];
+    let i = 0;
+    while (i < lines.length) {
+        const l = lines[i];
+        if (l.includes('⎡')) {
+            let j = i;
+            while (j < lines.length && !lines[j].includes('⎣')) j++;
+            const tex = j < lines.length ? vectorBlockToTex(lines.slice(i, j + 1)) : null;
+            if (tex) { out.push({ type: 'math', tex }); i = j + 1; continue; }
+        }
+        if (isRow(l)) {
+            let j = i;
+            while (j < lines.length && isRow(lines[j])) j++;
+            const mat = matrixBlockToTex(lines.slice(i, j));
+            const prev = out[out.length - 1];
+            const label = prev && prev.type === 'text' ? prev.raw.trim() : '';
+            if (label.endsWith('=') && label.length <= 24 && !/[A-Za-z]{3,}/.test(label)) {
+                out[out.length - 1] = { type: 'math', tex: `\\[\n${mathify(label)}\n${mat}\n\\]` };
+            } else {
+                out.push({ type: 'math', tex: `\\[\n${mat}\n\\]` });
+            }
+            i = j;
+            continue;
+        }
+        const step = l.match(/^(Step \d+:)\s+(.*)$/);
+        if (step) {
+            // Row operation, e.g. "R2 ← R2 − (1/2)R1" → R_{2} \leftarrow R_{2} - \tfrac{1}{2}R_{1}
+            const op = step[2]
+                .replace(/\((−?)(\d+)\/(\d+)\)/g, (_, s, a, b) => `${s ? '-' : ''}\\tfrac{${a}}{${b}}`)
+                .replace(/R(\d+)/g, 'R_{$1}');
+            out.push({ type: 'text', raw: l, tex: `${step[1]} $${mathify(op)}$` });
+        } else if (l.trim()) {
+            out.push({ type: 'text', raw: l, tex: textLineToTex(l.trim()) });
+        }
+        i++;
+    }
+    return out.map(o => o.tex).join('\n\n') + '\n';
+}
+
+function flashButton(btn, msg) {
+    const orig = btn.dataset.label || btn.textContent;
+    btn.dataset.label = orig;
+    btn.textContent = msg;
+    clearTimeout(btn._flashTimer);
+    btn._flashTimer = setTimeout(() => { btn.textContent = orig; }, 1200);
+}
+
+// Add a "Copy as LaTeX" button for output `sourceId`, placed after `afterId`.
+// If `mirrorId` is given, the button is shown/hidden along with that element.
+function addLatexButton(sourceId, afterId, mirrorId) {
+    const after = document.getElementById(afterId);
+    const btn = document.createElement('button');
+    btn.textContent = 'Copy as LaTeX';
+    btn.style.marginTop = '0.5rem';
+    btn.addEventListener('click', () => {
+        const el = document.getElementById(sourceId);
+        const txt = el.textContent.trim();
+        if (!txt || el.classList.contains('error') || txt.startsWith('Results appear here')) {
+            flashButton(btn, 'Nothing to copy');
+            return;
+        }
+        navigator.clipboard.writeText(textToLatex(txt)).then(
+            () => flashButton(btn, 'Copied!'),
+            () => flashButton(btn, 'Copy failed'));
+    });
+    after.after(document.createTextNode(' '), btn);
+    if (mirrorId) {
+        const mirror = document.getElementById(mirrorId);
+        const sync = () => { btn.style.display = mirror.style.display; };
+        sync();
+        new MutationObserver(sync).observe(mirror, { attributes: true, attributeFilter: ['style'] });
+    }
+}
+
+function initLatexButtons() {
+    addLatexButton('result', 'copyBtn');
+    ['pwResult', 'svdResult', 'svdRankResult', 'pcaResult', 'rowredResult']
+        .forEach(id => addLatexButton(id, id));
+    [['roundResult', 'copyRoundBtn'], ['invertResult', 'copyInvertBtn'],
+     ['modResult', 'copyModBtn'], ['scaleResult', 'copyScaleBtn'],
+     ['eigenScaleResult', 'copyEigenScaleBtn']]
+        .forEach(([src, copyBtn]) => addLatexButton(src, copyBtn, copyBtn));
 }
 
 // Split handles for both panels
@@ -2267,6 +3208,8 @@ function initSplitHandle(handleId, rowId) {
 
 initSplitHandle('splitHandle', 'splitRow');
 initSplitHandle('pwSplitHandle', 'pwSplitRow');
+initLatexButtons();
+drawViz();
 </script>
 </body>
 </html>
