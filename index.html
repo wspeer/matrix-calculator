@@ -1688,6 +1688,7 @@ function switchTab(tab) {
         if (b.dataset.tab === tab) b.classList.add('active');
     });
     if (tab === 'viz') drawViz();
+    trackActivity(`/#${tab}`, `Tab: ${tab}`, false);
 }
 
 // Powers page functions
@@ -3210,6 +3211,27 @@ initSplitHandle('splitHandle', 'splitRow');
 initSplitHandle('pwSplitHandle', 'pwSplitRow');
 initLatexButtons();
 drawViz();
+
+// ===== Usage tracking (GoatCounter) =====
+// Tabs are counted as page views (/#svd, ...) and button clicks as events.
+function trackActivity(path, title, isEvent) {
+    try {
+        if (window.goatcounter && window.goatcounter.count)
+            window.goatcounter.count({ path, title, event: isEvent });
+    } catch (e) { /* tracking must never break the calculator */ }
+}
+
+// Capture phase, so the label is read before a handler changes it ("Copied!")
+document.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.classList.contains('tab-btn')) return;
+    const label = (btn.dataset.label || btn.textContent).trim().replace(/\s+/g, ' ');
+    const panel = btn.closest('.tab-panel');
+    const tab = panel ? panel.id.replace('panel-', '') : 'page';
+    trackActivity(`click-${tab}-${label}`, `${tab}: ${label}`, true);
+}, true);
 </script>
+<script data-goatcounter="https://matrixcalc.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
